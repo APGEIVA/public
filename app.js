@@ -1,6 +1,7 @@
 import {Deck} from '@deck.gl/core';
-import {PolygonLayer} from '@deck.gl/layers';
+import {PolygonLayer, BitmapLayer} from '@deck.gl/layers';
 import {ScatterplotLayer} from '@deck.gl/layers';
+import {TileLayer} from '@deck.gl/geo-layers';
 import {BART_STATIONS} from './bart-stations.js';
 import {SF_ZIPCODES} from './sf-zipcodes.js';
 
@@ -67,7 +68,24 @@ async function loadFlightData() {
     pickable: true
   });
 
-  deck.setProps({ layers: [polygonLayer, pointLayer] });
+  // ESRI Ocean basemap tile layer
+  const basemap = new TileLayer({
+    id: 'esri-ocean-basemap',
+    data: 'https://services.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',
+    minZoom: 0,
+    maxZoom: 16,
+    tileSize: 256,
+    renderSubLayers: props => {
+      const {boundingBox} = props.tile;
+      return new BitmapLayer(props, {
+        data: null,
+        image: props.data,
+        bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]]
+      });
+    }
+  });
+
+  deck.setProps({ layers: [basemap, polygonLayer, pointLayer] });
 }
 
 loadFlightData();
