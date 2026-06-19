@@ -4,20 +4,7 @@ import {ScatterplotLayer} from '@deck.gl/layers';
 import {BART_STATIONS} from './bart-stations.js';
 import {SF_ZIPCODES} from './sf-zipcodes.js';
 
-const pointLayer = new ScatterplotLayer({
-  id: 'ScatterplotLayer',
-  data: BART_STATIONS,
-  
-  stroked: true,
-  getPosition: d => d.coordinates,
-  getFillColor: [0, 255, 0],
-  getLineColor: [255, 0, 0],
-  getLineWidth: 20,
-  radiusScale: 100000,
-  pickable: true
-});
-
-// Initialize deck with static fallback data
+// Initialize deck with no layers initially
 const deck = new Deck({
   initialViewState: {
     longitude: 5,
@@ -29,47 +16,58 @@ const deck = new Deck({
   layers: []
 });
 
-// Fetch 3D polygon coordinates from Flight server and update layers
+// Fetch both datasets from Flight server and update layers
 async function loadFlightData() {
+  let pointData = BART_STATIONS;
+  let polygonData = SF_ZIPCODES;
+
+  // Fetch points from Flight
   try {
-    const response = await fetch('/api/polygons');
-    if (!response.ok) throw new Error(`Flight query failed: ${response.statusText}`);
-    
-    const coordinates = await response.json(); // Array of [x, y, z] triples
-
-    // Replace the static sf-zipcodes contour with live Flight data
-    const polygonData = [{ contour: coordinates }];
-
-    const polygonLayer = new PolygonLayer({
-      id: 'PolygonLayer',
-      data: polygonData,
-      getPolygon: d => d.contour,
-      getFillColor: [0, 0, 255],
-      getLineColor: [255, 0, 0],
-      getLineWidth: 20,
-      lineWidthMinPixels: 1,
-      pickable: true
-    });
-
-    deck.setProps({ layers: [polygonLayer, pointLayer] });
-    console.log(`Loaded ${coordinates.length} 3D coordinates from Flight server`);
+    const res = await fetch('/api/points');
+    if (res.ok) {
+      pointData = await res.json();
+      console.log(`Loaded ${pointData.length} points from Flight server`);
+    }
   } catch (err) {
-    console.warn('Flight server unavailable, using static data:', err.message);
-
-    // Fallback to static sf-zipcodes
-    const polygonLayer = new PolygonLayer({
-      id: 'PolygonLayer',
-      data: SF_ZIPCODES,
-      getPolygon: d => d.contour,
-      getFillColor: [0, 0, 255],
-      getLineColor: [255, 0, 0],
-      getLineWidth: 20,
-      lineWidthMinPixels: 1,
-      pickable: true
-    });
-
-    deck.setProps({ layers: [polygonLayer, pointLayer] });
+    console.warn('Flight points unavailable, using static data:', err.message);
   }
+
+  // Fetch polygons from Flight
+  try {
+    const res = await fetch('/api/polygons');
+    if (res.ok) {
+      const coordinates = await res.json();
+      polygonData = [{ contour: coordinates }];
+      console.log(`Loaded ${coordinates.length} polygon coordinates from Flight server`);
+    }
+  } catch (err) {
+    console.warn('Flight polygons unavailable, using static data:', err.message);
+  }
+
+  const pointLayer = new ScatterplotLayer({
+    id: 'ScatterplotLayer',
+    data: pointData,
+    stroked: true,
+    getPosition: d => d.coordinates,
+    getFillColor: [0, 255, 0],
+    getLineColor: [255, 0, 0],
+    getLineWidth: 20,
+    radiusScale: 100000,
+    pickable: true
+  });
+
+  const polygonLayer = new PolygonLayer({
+    id: 'PolygonLayer',
+    data: polygonData,
+    getPolygon: d => d.contour,
+    getFillColor: [0, 0, 255],
+    getLineColor: [255, 0, 0],
+    getLineWidth: 20,
+    lineWidthMinPixels: 1,
+    pickable: true
+  });
+
+  deck.setProps({ layers: [polygonLayer, pointLayer] });
 }
 
 loadFlightData();
