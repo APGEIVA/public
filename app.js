@@ -53,7 +53,7 @@ async function loadFlightData() {
     getFillColor: [0, 255, 0],
     getLineColor: [255, 0, 0],
     getLineWidth: 20,
-    radiusScale: 100000,
+    radiusScale: 10000,
     pickable: true
   });
 

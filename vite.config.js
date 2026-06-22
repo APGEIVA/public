@@ -142,19 +142,23 @@ function flightPlugin() {
         }
       });
 
-      // Endpoint: sensor points (flat Float64 column → group into XYZ triples)
+      // Endpoint: sensor points (Port0 struct with Coord_Z nested inside)
       server.middlewares.use('/api/points', async (req, res) => {
         console.log('[Flight] /api/points endpoint hit');
         try {
-          const table = await flightQuery('SELECT value FROM surge.sensors.quickstart_values');
+          const table = await flightQuery('SELECT * FROM surge.graphs.georeferenced_position_output_values');
           console.log('[Flight points] Schema:', table.schema.toString(), 'Rows:', table.numRows);
 
-          // Each row is one point: value = latitude, longitude = 0, z = 0
-          const col = table.getChildAt(0); // Float64 column
+          // Port0 { horizontal_crs(0), vertical_crs(1), coors(2) }
+          // coors is Coord_Z { x(0), y(1), z(2) }
+          const coors = table.getChildAt(2);  // Coord_Z struct column
+          const xs = coors.getChildAt(0);     // Float64 x
+          const ys = coors.getChildAt(1);     // Float64 y
+          const zs = coors.getChildAt(2);     // Float64 z
           const points = [];
-          for (let i = 0; i < col.length; i++) {
+          for (let i = 0; i < table.numRows; i++) {
             points.push({
-              coordinates: [0, col.get(i), 0],
+              coordinates: [xs.get(i), ys.get(i), 0],
               name: `Point ${i}`
             });
           }
